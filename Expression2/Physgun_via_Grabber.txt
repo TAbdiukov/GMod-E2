@@ -5,6 +5,7 @@
 @persist [CheckIfGrabber ShowLaser PublicLaser]
 @persist [FT W S Ch Dist Speed Walk]
 @persist [Frz Act Active Con R On EL PG Shift Roll]
+@persist [WalkLast RLast OwnTarget WeaponOK]
 @persist [Aang Pang Rang Diff Eye AimOffset HoldAng]:angle
 @persist [LE G O TE]:entity
 @persist [OP Vec Difr RV]:vector
@@ -24,6 +25,8 @@ if(first()){
     }
 
     function rs(){
+
+        # Restore the original freeze state.
         if(Ch & LE:isValid()){
             LE:propFreeze(Frz)
         }
@@ -35,6 +38,9 @@ if(first()){
         Active=0
         FT=0
 
+        OwnTarget=0
+        WeaponOK=0
+
         holoVisible(1,players(),0)
         holoVisible(2,players(),0)
 
@@ -42,15 +48,17 @@ if(first()){
             G:setAlpha(0)
         }
     }
-}
-
-if(first()){
 
     CheckIfGrabber=1
     ShowLaser=1
     PublicLaser=0
 
     O=owner()
+
+    # Initialise key states to prevent false key presses
+    # when the chip first starts.
+    WalkLast=O:keyWalk()
+    RLast=O:keyReload()
 
     holoCreate(1,vec(0,0,0))
     holoCreate(2,vec(0,0,0))
@@ -61,6 +69,20 @@ if(first()){
     holoColor(1,vec(127,0,0))
 
     rs()
+
+    # -------------------------------------------
+    # STARTUP INSTRUCTIONS
+    # -------------------------------------------
+
+    print("===== PHYGUN VIA GRABBER =====")
+    print("Walk/ALT: Toggle grabbing (tap, do not hold)")
+    print("Mouse look: Move object around spherical surface")
+    print("R: Release object")
+    print("PHYS GUN: LMB/RMB = distance, SHIFT + LMB/RMB = rotate")
+    print("GRAVITY GUN / TOOL GUN (your props): W/S = distance")
+    print("GRAVITY GUN / TOOL GUN: SHIFT + A/D = rotate")
+    print("Other weapons temporarily pause manipulation.")
+
 }
 
 runOnTick(1)
@@ -81,10 +103,12 @@ if(Con){
     G=Grabber:entity()
 }
 
-# Initialise the Grabber on connection.
+# Initialise the Grabber when first connected.
 if(Con & !$Con){
 
     Grabber["Strength",number]=2147483647
+
+    G=Grabber:entity()
 
     if(G:isValid()){
         G:propFreeze(1)
@@ -94,23 +118,44 @@ if(Con & !$Con){
 }
 
 # -----------------------------------------------
-# GRAB / RELEASE
+# ALT: TOGGLE GRAB / RELEASE
 # -----------------------------------------------
 
-# Alt toggles the grabbing operation.
-if(Walk & !$Walk){
+# Explicit rising-edge detection.
+# Holding ALT can only trigger this once.
+
+if(Walk & !WalkLast){
 
     if(Act){
 
         rs()
-        print("Idle")
+        print("Released")
 
     } else {
 
         EL=0
 
-        if(!PG){
-            print("Error: You need to change your weapon to physgun")
+        # Capture the target exactly once.
+        TE=O:aimEntity()
+
+        # Determine whether this entity belongs to us.
+        OwnTarget=0
+
+        if(TE:isValid()){
+            OwnTarget=TE:owner()==O
+        }
+
+        # Physgun is always permitted.
+        # Gravity gun and tool gun require ownership.
+        WeaponOK=PG | (
+            OwnTarget & (
+                (O:weapon():type()=="weapon_physcannon") |
+                (O:weapon():type()=="gmod_tool")
+            )
+        )
+
+        if(!TE:isValid()){
+            print("Error: You need to aim at an entity")
             EL++
         }
 
@@ -119,20 +164,24 @@ if(Walk & !$Walk){
             EL++
         }
 
-        if(O:aimEntity():id()<=0){
-            print("Error: You need to aim at an entity")
-            EL++
-        }
-
-        if(Con & CheckIfGrabber>0){
+        if(Con){
 
             if(!G:isValid()){
+
                 print("Error: Grabber entity is invalid")
                 EL++
-            } elseif(G:type():find("grab")<=0){
+
+            } elseif(CheckIfGrabber>0 & G:type():find("grab")<=0){
+
                 print("Error: Unknown grabber connected")
                 EL++
             }
+        }
+
+        if(!WeaponOK){
+
+            print("Error: Use Physgun, or your own prop with Gravity/Tool Gun")
+            EL++
         }
 
         if(EL>0){
@@ -154,18 +203,59 @@ if(Walk & !$Walk){
     }
 }
 
-# Reset if the player changes weapon or disconnects the Grabber.
-if((!PG | !Con) & Act){
+# -----------------------------------------------
+# RELOAD: RELEASE
+# -----------------------------------------------
+
+# Reload is also edge-triggered.
+if(R & !RLast & Act){
+
+    rs()
+    print("Released")
+}
+
+# -----------------------------------------------
+# CONNECTION / TARGET VALIDATION
+# -----------------------------------------------
+
+# A disconnected Grabber cannot maintain a session.
+if(!Con & Act){
+
+    rs()
+    print("Grabber disconnected. Releasing")
+}
+
+if(Act & FT & !TE:isValid()){
+
+    print("Target became invalid. Releasing")
     rs()
 }
 
-# Reload releases the entity.
-if(R & !$R & Act){
-    rs()
-    print("Idle")
+# -----------------------------------------------
+# WEAPON PERMISSION
+# -----------------------------------------------
+
+# Reevaluate permission every tick.
+# Importantly, an invalid weapon does NOT call rs().
+# This allows the player to switch weapons and resume.
+
+OwnTarget=0
+
+if(Act){
+
+    if(TE:isValid()){
+        OwnTarget=TE:owner()==O
+    }
 }
 
-Active=Act & PG & Con
+WeaponOK=PG | (
+    OwnTarget & (
+        (O:weapon():type()=="weapon_physcannon") |
+        (O:weapon():type()=="gmod_tool")
+    )
+)
+
+Active=Act & Con & WeaponOK
 
 # -----------------------------------------------
 # INITIAL GRAB
@@ -174,8 +264,6 @@ Active=Act & PG & Con
 if(Active){
 
     if(!FT){
-
-        TE=O:aimEntity()
 
         if(!TE:isValid()){
 
@@ -202,7 +290,7 @@ if(Active){
     # GRABBER ACQUISITION
     # -------------------------------------------
 
-    if(FT & !On){
+    if(Active & FT & !On){
 
         if(Grabber["Grabbed Entity",entity]==TE){
 
@@ -230,7 +318,7 @@ if(Active){
     # INITIALISE SPHERICAL POSITION
     # -------------------------------------------
 
-    if(On & !Ch){
+    if(Active & On & !Ch){
 
         LE=TE
 
@@ -253,6 +341,7 @@ if(Active){
 
             LE:setAng(Pang)
 
+            # Make the holos visible.
             if(PublicLaser){
                 holoVisible(1,players(),1)
                 holoVisible(2,players(),1)
@@ -261,24 +350,21 @@ if(Active){
             holoVisible(1,O,1)
             holoVisible(2,O,1)
 
-            # Get the player's hand position.
+            # Player hand position.
             OP=O:attachmentPos("anim_attachment_RH")
 
-            # Get the initial entity position relative to the hand.
+            # Initial target position.
             Vec=LE:tpos()
             Difr=Vec-OP
 
             # Initial spherical radius.
             Dist=Difr:length()
 
-            # Store the angular difference between the player's
-            # viewing direction and the entity's direction.
-            #
-            # This prevents the entity from snapping when grabbed.
+            # Preserve the initial viewing offset.
             Eye=O:eyeAngles()
             AimOffset=Difr:toAngle()-Eye
 
-            # Independent entity rotation offset.
+            # Independent orientation offset.
             Aang=ang(0,0,0)
 
             Ch=1
@@ -286,12 +372,12 @@ if(Active){
     }
 
     # -------------------------------------------
-    # ACTIVE SPHERICAL PHYSICS
+    # ACTIVE MANIPULATION
     # -------------------------------------------
 
-    if(On & Ch){
+    if(Active & On & Ch){
 
-        if(LE:isValid()<1){
+        if(!LE:isValid()){
 
             print("Entity became invalid. Resetting")
             rs()
@@ -300,25 +386,64 @@ if(Active){
 
             LE:propFreeze(0)
 
-            # Current player position and viewing angles.
+            # Recalculate hand position and player angles.
             OP=O:attachmentPos("anim_attachment_RH")
             Eye=O:eyeAngles()
 
-            W=O:keyAttack1()
-            S=O:keyAttack2()
+            # Ensure holos become visible again after
+            # returning from an unsupported weapon.
+            if(PublicLaser){
+                holoVisible(1,players(),1)
+                holoVisible(2,players(),1)
+            }
+
+            holoVisible(1,O,1)
+            holoVisible(2,O,1)
 
             # -----------------------------------
-            # DISTANCE / ROTATION CONTROLS
+            # INPUT SELECTION
+            # -----------------------------------
+
+            if(PG){
+
+                # Physgun: retain mouse controls.
+                W=O:keyAttack1()
+                S=O:keyAttack2()
+
+            } else {
+
+                # Gravity gun / tool gun:
+                # avoid triggering their mouse actions.
+                W=O:keyForward()
+                S=O:keyBack()
+            }
+
+            # -----------------------------------
+            # DISTANCE / ROTATION
             # -----------------------------------
 
             if(Shift){
 
-                # Shift + mouse buttons rotate the entity.
-                Aang+=ang(0,(W-S)*1.5,0)
+                if(PG){
+
+                    # Physgun rotation.
+                    # Increased from 1.5 to 4 degrees/tick.
+                    Aang+=ang(0,(W-S)*4,0)
+
+                } else {
+
+                    # Alternative weapon rotation.
+                    # A/D are used instead of mouse buttons.
+                    Aang+=ang(
+                        0,
+                        (O:keyRight()-O:keyLeft())*4,
+                        0
+                    )
+                }
 
             } else {
 
-                # Normal mouse buttons adjust spherical radius.
+                # Adjust spherical radius.
                 Dist=clamp(
                     Dist+(W-S)*Speed/6,
                     80,
@@ -330,15 +455,13 @@ if(Active){
             # SPHERICAL POSITION
             # -----------------------------------
 
-            # The target direction follows the player's
-            # current view angles, preserving the initial offset.
+            # Direction is based on the current eye angles,
+            # preserving the initial angular offset.
+
             HoldAng=Eye+AimOffset
 
-            # Position = player hand + direction * radius.
+            # Desired position on the sphere.
             Vec=OP+HoldAng:toVector()*Dist
-
-            # Move the Grabber to the desired entity position.
-            G:setPos(Vec)
 
             # -----------------------------------
             # ENTITY ORIENTATION
@@ -354,6 +477,7 @@ if(Active){
             holoColor(1,RV)
             holoColor(2,RV)
 
+            G:setPos(Vec)
             G:setAng(Rang)
 
             # -----------------------------------
@@ -362,8 +486,10 @@ if(Active){
 
             if(ShowLaser){
 
-                # Laser occupies the line between hand and entity.
-                holoPos(1,OP+Difr:normalized()*Dist/2)
+                holoPos(
+                    1,
+                    OP+Difr:normalized()*Dist/2
+                )
 
                 holoAng(
                     1,
@@ -381,8 +507,24 @@ if(Active){
         }
     }
 
-} else {
+}
+
+# -----------------------------------------------
+# PAUSED SESSION VISUALISATION
+# -----------------------------------------------
+
+# Do not reset Act, T, Dist, Aang, TE, or LE here.
+# This is essential for resuming after a weapon switch.
+
+if(!Active){
 
     holoVisible(1,players(),0)
     holoVisible(2,players(),0)
 }
+
+# -----------------------------------------------
+# UPDATE EDGE-DETECTION STATES
+# -----------------------------------------------
+
+WalkLast=Walk
+RLast=R
