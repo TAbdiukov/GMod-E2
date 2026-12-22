@@ -19,9 +19,8 @@ if(first()){
     function vector entity:tpos() {
         if(This:massCenter()!=vec(0,0,0)){
             return This:massCenter()
-        } else {
-            return This:pos()
         }
+        return This:pos()
     }
 
     function rs(){
@@ -49,14 +48,17 @@ if(first()){
         }
     }
 
+    # -------------------------------------------
+    # INITIALISATION
+    # -------------------------------------------
+
     CheckIfGrabber=1
     ShowLaser=1
     PublicLaser=0
 
     O=owner()
 
-    # Initialise key states to prevent false key presses
-    # when the chip first starts.
+    # Initialise key states to prevent false presses.
     WalkLast=O:keyWalk()
     RLast=O:keyReload()
 
@@ -74,11 +76,11 @@ if(first()){
     # STARTUP INSTRUCTIONS
     # -------------------------------------------
 
-    print("===== PHYGUN VIA GRABBER =====")
-    print("Walk/ALT: Toggle grabbing (tap, do not hold)")
+    print("===== PHYSGUN VIA GRABBER =====")
+    print("ALT: Toggle grabbing (tap)")
     print("Mouse look: Move object around spherical surface")
     print("R: Release object")
-    print("PHYS GUN: LMB/RMB = distance, SHIFT + LMB/RMB = rotate")
+    print("PHYSGUN: LMB/RMB = distance, SHIFT + LMB/RMB = rotate")
     print("GRAVITY GUN / TOOL GUN (your props): W/S = distance")
     print("GRAVITY GUN / TOOL GUN: SHIFT + A/D = rotate")
     print("Other weapons temporarily pause manipulation.")
@@ -146,7 +148,7 @@ if(Walk & !WalkLast){
         }
 
         # Physgun is always permitted.
-        # Gravity gun and tool gun require ownership.
+        # Gravity Gun and Tool Gun require ownership.
         WeaponOK=PG | (
             OwnTarget & (
                 (O:weapon():type()=="weapon_physcannon") |
@@ -236,8 +238,8 @@ if(Act & FT & !TE:isValid()){
 # -----------------------------------------------
 
 # Reevaluate permission every tick.
-# Importantly, an invalid weapon does NOT call rs().
-# This allows the player to switch weapons and resume.
+# An unsupported weapon pauses manipulation but does not
+# destroy the existing grab session.
 
 OwnTarget=0
 
@@ -304,7 +306,8 @@ if(Active){
 
         if(Grabber["Grabbed Entity",entity]:id()==0){
 
-            G:setPos(TE:tpos()-vec(0,0,5))
+            # Position using the target mass centre.
+            G:setPos(TE:tpos())
 
             G:setAng(ang(
                 random(-180,180),
@@ -341,7 +344,7 @@ if(Active){
 
             LE:setAng(Pang)
 
-            # Make the holos visible.
+            # Make holos visible.
             if(PublicLaser){
                 holoVisible(1,players(),1)
                 holoVisible(2,players(),1)
@@ -390,8 +393,7 @@ if(Active){
             OP=O:attachmentPos("anim_attachment_RH")
             Eye=O:eyeAngles()
 
-            # Ensure holos become visible again after
-            # returning from an unsupported weapon.
+            # Ensure holos become visible after resuming.
             if(PublicLaser){
                 holoVisible(1,players(),1)
                 holoVisible(2,players(),1)
@@ -406,14 +408,14 @@ if(Active){
 
             if(PG){
 
-                # Physgun: retain mouse controls.
+                # Physgun: mouse controls.
                 W=O:keyAttack1()
                 S=O:keyAttack2()
 
             } else {
 
-                # Gravity gun / tool gun:
-                # avoid triggering their mouse actions.
+                # Gravity Gun / Tool Gun:
+                # Avoid triggering their mouse actions.
                 W=O:keyForward()
                 S=O:keyBack()
             }
@@ -427,7 +429,7 @@ if(Active){
                 if(PG){
 
                     # Physgun rotation.
-                    # Increased from 1.5 to 4 degrees/tick.
+                    # Increased from 1.5 to 4 degrees per tick.
                     Aang+=ang(0,(W-S)*4,0)
 
                 } else {
@@ -444,8 +446,9 @@ if(Active){
             } else {
 
                 # Adjust spherical radius.
+                # Faster movement: Speed instead of Speed/6.
                 Dist=clamp(
-                    Dist+(W-S)*Speed/6,
+                    Dist+(W-S)*Speed,
                     80,
                     2000
                 )
@@ -455,12 +458,12 @@ if(Active){
             # SPHERICAL POSITION
             # -----------------------------------
 
-            # Direction is based on the current eye angles,
-            # preserving the initial angular offset.
+            # Direction follows current eye angles,
+            # preserving the original angular offset.
 
             HoldAng=Eye+AimOffset
 
-            # Desired position on the sphere.
+            # Desired position on the spherical surface.
             Vec=OP+HoldAng:toVector()*Dist
 
             # -----------------------------------
@@ -506,15 +509,14 @@ if(Active){
             }
         }
     }
-
 }
 
 # -----------------------------------------------
 # PAUSED SESSION VISUALISATION
 # -----------------------------------------------
 
-# Do not reset Act, T, Dist, Aang, TE, or LE here.
-# This is essential for resuming after a weapon switch.
+# Do not reset Act, T, Dist, Aang, TE, or LE.
+# Switching back to an allowed weapon resumes manipulation.
 
 if(!Active){
 
