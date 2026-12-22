@@ -1,5 +1,5 @@
 @name AFK_Mass
-@persist MASS_MAX MASS_MIN
+@persist MASS_MIN MASS_MAX
 @persist Tick [E EC]:entity
 
 interval(1000)
