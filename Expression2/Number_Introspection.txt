@@ -2,7 +2,11 @@
 @inputs A
 @outputs Stage Out PosMax NegMax PosMinNormal NegMinNormal PosMinSubnormal NegMinSubnormal PosInfCandidate NegInfCandidate NaNCandidate
 @outputs Div0_pinf Div0_ninf Div0_nan
+@persist Stage
+@persist EXTENDED
 @persist HasPosInf HasNegInf HasNaN
+@persist Passed Failed
+@persist Log:array Chunk:string
 @persist PrevA
 @persist Eps MantBits P
 @persist X Emax ExpBits Tmp
@@ -22,17 +26,71 @@
 # 07 - Output wires for extremes
 # 08 - Special values (overflow, sqrt(-1), Inf - Inf)
 # 09 - Division by zero
-# 10 - Completion message
-# 11 - Done (timer stops; a rising edge on A runs it again)
+# 10 - Every method for +Infinity      (EXTENDED only)
+# 11 - Every method for -Infinity      (EXTENDED only)
+# 12 - Every method for NaN            (EXTENDED only)
+# 13 - Every method for subnormals     (EXTENDED only)
+# 14 - Every method for negative zero  (EXTENDED only)
+# 15 - Completion message
+# 16 - Done (a rising edge on A runs it again)
+#
+# Extended output marks each method:
+# [OK]   = it produced the value it was aiming for
+# [FAIL] = it did not; the line shows what came out instead
 #
 # Numbers are printed with format("%.17g", ...). Plain number-to-string
 # conversion keeps only 14 significant digits, which rounds the results.
 
-# Starts automatically. Set this to 0 to wait for A instead.
-if (first()) { Stage = 1 }
+if (first())
+{
+    EXTENDED = 0  # Set to 1 to also list every method, with successes and failures
+
+    Stage = 1     # Starts automatically. Set this to 0 to wait for A instead
+
+    # Functions are declared here so they are registered only once. They must
+    # stay above the code that calls them
+
+    # What kind of value is V? Uses only comparisons and arithmetic
+    function string classify(V:number)
+    {
+        if (V != V) { return "NaN" }
+        if (V - V != 0)
+        {
+            if (V > 0) { return "+Inf" }
+            return "-Inf"
+        }
+        if (V == 0)
+        {
+            if (1 / V < 0) { return "-0" }
+            return "+0"
+        }
+        if (abs(V) < Pow2MinNormal)
+        {
+            if (V > 0) { return "+subnormal" }
+            return "-subnormal"
+        }
+        return "normal"
+    }
+
+    # Record whether Method produced the kind of value in Want
+    function void check(Want:string, Method:string, V:number)
+    {
+        local Got = classify(V)
+        if (Got == Want)
+        {
+            Passed = Passed + 1
+            Log:pushString("[OK]   " + Want + " via " + Method)
+        }
+        else
+        {
+            Failed = Failed + 1
+            Log:pushString("[FAIL] " + Want + " via " + Method + " gave " + Got + " (" + format("%.17g", V) + ")")
+        }
+    }
+}
 
 # Rising edge on A starts (from idle) or restarts (when done)
-if (A && !PrevA && (Stage == 0 || Stage == 11)) { Stage = 1 }
+if (A && !PrevA && (Stage == 0 || Stage == 16)) { Stage = 1 }
 PrevA = A
 
 # Only advance on chip spawn or timer ticks, so input changes can't skip ahead
@@ -42,6 +100,10 @@ if ((first() || clk()) && perf())
     {
         case 1,
             # ---- 1) Machine epsilon: halve until 1 + Eps/2 is no longer above 1
+            Passed = 0
+            Failed = 0
+            Log:clear()
+
             Eps = 1
             MantBits = 0
             while (1 + Eps / 2 > 1)
@@ -51,10 +113,10 @@ if ((first() || clk()) && perf())
             }
             P = MantBits + 1  # significand precision incl. hidden bit
 
-            print("=== E2 Number Introspection ===")
-            print("Machine epsilon near 1: " + format("%.17g", Eps))
-            print("Mantissa bits (explicit fraction): " + MantBits)
-            print("Significand precision p (incl. hidden bit): " + P)
+            Log:pushString("=== E2 Number Introspection ===")
+            Log:pushString("Machine epsilon near 1: " + format("%.17g", Eps))
+            Log:pushString("Mantissa bits (explicit fraction): " + MantBits)
+            Log:pushString("Significand precision p (incl. hidden bit): " + P)
 
             Stage += 1
             break
@@ -69,7 +131,7 @@ if ((first() || clk()) && perf())
             }
             Pow2Emax = X           # equals 2^Emax
 
-            print("Max normal exponent Emax: " + Emax)
+            Log:pushString("Max normal exponent Emax: " + Emax)
 
             Stage += 1
             break
@@ -84,7 +146,7 @@ if ((first() || clk()) && perf())
                 ExpBits = ExpBits + 1
             }
 
-            print("Estimated exponent bits: " + ExpBits)
+            Log:pushString("Estimated exponent bits: " + ExpBits)
 
             Stage += 1
             break
@@ -93,8 +155,8 @@ if ((first() || clk()) && perf())
             TotalBits = 1 + ExpBits + MantBits
             Bytes = ceil(TotalBits / 8)
 
-            print("Total bits (sign + exp + frac): " + TotalBits)
-            print("Bytes used by number: " + Bytes)
+            Log:pushString("Total bits (sign + exp + frac): " + TotalBits)
+            Log:pushString("Bytes used by number: " + Bytes)
 
             Stage += 1
             break
@@ -102,9 +164,9 @@ if ((first() || clk()) && perf())
             # ---- 5) Largest finite value: (2 - 2^-MantBits) * 2^Emax
             MaxVal = (2 - Eps) * Pow2Emax
 
-            print("2^Emax: " + format("%.17g", Pow2Emax))
-            print("Largest finite +value: " + format("%.17g", MaxVal))
-            print("Most negative finite value: " + format("%.17g", -MaxVal))
+            Log:pushString("2^Emax: " + format("%.17g", Pow2Emax))
+            Log:pushString("Largest finite +value: " + format("%.17g", MaxVal))
+            Log:pushString("Most negative finite value: " + format("%.17g", -MaxVal))
 
             Stage += 1
             break
@@ -126,10 +188,10 @@ if ((first() || clk()) && perf())
                 I = I + 1
             }
 
-            print("Smallest +NORMAL (closest to 0): " + format("%.17g", Pow2MinNormal))
-            print("Smallest -NORMAL (closest to 0): " + format("%.17g", -Pow2MinNormal))
-            print("Smallest +SUBNORMAL (closest to 0): " + format("%.17g", MinSubnormal))
-            print("Smallest -SUBNORMAL (closest to 0): " + format("%.17g", -MinSubnormal))
+            Log:pushString("Smallest +NORMAL (closest to 0): " + format("%.17g", Pow2MinNormal))
+            Log:pushString("Smallest -NORMAL (closest to 0): " + format("%.17g", -Pow2MinNormal))
+            Log:pushString("Smallest +SUBNORMAL (closest to 0): " + format("%.17g", MinSubnormal))
+            Log:pushString("Smallest -SUBNORMAL (closest to 0): " + format("%.17g", -MinSubnormal))
 
             Stage += 1
             break
@@ -142,7 +204,7 @@ if ((first() || clk()) && perf())
             NegMinNormal    = -Pow2MinNormal
             PosMinSubnormal = MinSubnormal
             NegMinSubnormal = -MinSubnormal
-            print("Output wire: Out/PosMax=+" + format("%.17g", MaxVal))
+            Log:pushString("Output wire: Out/PosMax=+" + format("%.17g", MaxVal))
 
             Stage += 1
             break
@@ -169,21 +231,21 @@ if ((first() || clk()) && perf())
             }
             HasNaN = (NaNCandidate != NaNCandidate)
 
-            print("=== Special Values Support (overflow & sqrt tests) ===")
+            Log:pushString("=== Special Values Support (overflow & sqrt tests) ===")
             if (HasPosInf)
-                { print("+Infinity detected via overflow (Pow2Emax * Pow2Emax).") }
+                { Log:pushString("+Infinity detected via overflow (Pow2Emax * Pow2Emax).") }
             else
-                { print("+Infinity NOT detected via overflow (overflow likely saturates).") }
+                { Log:pushString("+Infinity NOT detected via overflow (overflow likely saturates).") }
 
             if (HasNegInf)
-                { print("-Infinity detected via overflow (negated).") }
+                { Log:pushString("-Infinity detected via overflow (negated).") }
             else
-                { print("-Infinity NOT detected via overflow (overflow likely saturates).") }
+                { Log:pushString("-Infinity NOT detected via overflow (overflow likely saturates).") }
 
             if (HasNaN)
-                { print("Undefined (NaN) detected (via sqrt(-1) and/or Inf - Inf).") }
+                { Log:pushString("Undefined (NaN) detected (via sqrt(-1) and/or Inf - Inf).") }
             else
-                { print("Undefined (NaN) NOT detected with these operations.") }
+                { Log:pushString("Undefined (NaN) NOT detected with these operations.") }
 
             Stage += 1
             break
@@ -191,21 +253,165 @@ if ((first() || clk()) && perf())
             # ---- 9) Division by zero. Lua numbers don't error here; they give
             # NaN / Inf. Those reach the wire outputs, so take care what you link.
             Div0_nan  = 0 / 0
-            print("Div0 _nan (0 / 0): " + Div0_nan)
+            Log:pushString("Div0 _nan (0 / 0): " + Div0_nan)
             Div0_pinf = 1 / 0
-            print("Div0 _pinf (+1 / 0): " + Div0_pinf)
+            Log:pushString("Div0 _pinf (+1 / 0): " + Div0_pinf)
             Div0_ninf = -1 / 0
-            print("Div0 _ninf (-1 / 0): " + Div0_ninf)
+            Log:pushString("Div0 _ninf (-1 / 0): " + Div0_ninf)
+
+            # Skip the method lists unless extended output is on
+            if (EXTENDED == 1) { Stage = 10 }
+            else { Stage = 15 }
+            break
+        case 10,
+            # ---- 10) Positive infinity
+            Log:pushString("=== Positive infinity ===")
+
+            check("+Inf", "_INF", _INF)
+            check("+Inf", "inf()", inf())
+            check("+Inf", "Pow2Emax * 2", Pow2Emax * 2)
+            check("+Inf", "Pow2Emax * Pow2Emax", Pow2Emax * Pow2Emax)
+            check("+Inf", "MaxVal + MaxVal", MaxVal + MaxVal)
+            check("+Inf", "MaxVal * (1 + Eps)", MaxVal * (1 + Eps))
+            check("+Inf", "MaxVal / 0.5", MaxVal / 0.5)
+            check("+Inf", "1 / MinSubnormal", 1 / MinSubnormal)
+            check("+Inf", "1 / 0", 1 / 0)
+            check("+Inf", "0 ^ -1", 0 ^ -1)
+            check("+Inf", "2 ^ 1024", 2 ^ 1024)
+            check("+Inf", "10 ^ 309", 10 ^ 309)
+            check("+Inf", "1e309", 1e309)
+            check("+Inf", "exp(1000)", exp(1000))
+            check("+Inf", "cosh(1000)", cosh(1000))
+            check("+Inf", "sinh(1000)", sinh(1000))
+            check("+Inf", "factorial(171)", factorial(171))
+            check("+Inf", "-ln(0)", -ln(0))
+            check("+Inf", "cot(0)", cot(0))
+            check("+Inf", "csc(0)", csc(0))
+            check("+Inf", "coth(0)", coth(0))
+            check("+Inf", "\"inf\":toNumber()", "inf":toNumber())
+            check("+Inf", "\"1e309\":toNumber()", "1e309":toNumber())
+            check("+Inf", "MaxVal + 1", MaxVal + 1)
+            check("+Inf", "tan(90)", tan(90))
+            check("+Inf", "sec(90)", sec(90))
 
             Stage += 1
             break
-        case 10,
-            print("=== E2 Number Introspection - COMPLETE ===")
+        case 11,
+            # ---- 11) Negative infinity
+            Log:pushString("=== Negative infinity ===")
+
+            check("-Inf", "-_INF", -_INF)
+            check("-Inf", "-Pow2Emax * 2", -Pow2Emax * 2)
+            check("-Inf", "-MaxVal - MaxVal", -MaxVal - MaxVal)
+            check("-Inf", "MaxVal * -2", MaxVal * -2)
+            check("-Inf", "-1 / MinSubnormal", -1 / MinSubnormal)
+            check("-Inf", "-1 / 0", -1 / 0)
+            check("-Inf", "1 / -0", 1 / -0)
+            check("-Inf", "(-0) ^ -1", (-0) ^ -1)
+            check("-Inf", "(-10) ^ 309", (-10) ^ 309)
+            check("-Inf", "-1e309", -1e309)
+            check("-Inf", "ln(0)", ln(0))
+            check("-Inf", "log10(0)", log10(0))
+            check("-Inf", "log2(0)", log2(0))
+            check("-Inf", "sinh(-1000)", sinh(-1000))
+            check("-Inf", "\"-inf\":toNumber()", "-inf":toNumber())
+            check("-Inf", "cosh(-1000)", cosh(-1000))
+            check("-Inf", "(-2) ^ 1024", (-2) ^ 1024)
+            check("-Inf", "-MaxVal - 1", -MaxVal - 1)
+
+            Stage += 1
+            break
+        case 12,
+            # ---- 12) Not a Number
+            Log:pushString("=== Not a Number ===")
+
+            check("NaN", "0 / 0", 0 / 0)
+            check("NaN", "_INF - _INF", _INF - _INF)
+            check("NaN", "_INF * 0", _INF * 0)
+            check("NaN", "_INF / _INF", _INF / _INF)
+            check("NaN", "_INF % 1", _INF % 1)
+            check("NaN", "1 % 0", 1 % 0)
+            check("NaN", "mod(1, 0)", mod(1, 0))
+            check("NaN", "sqrt(-1)", sqrt(-1))
+            check("NaN", "(-1) ^ 0.5", (-1) ^ 0.5)
+            check("NaN", "cbrt(-8)", cbrt(-8))
+            check("NaN", "root(-8, 3)", root(-8, 3))
+            check("NaN", "ln(-1)", ln(-1))
+            check("NaN", "log10(-1)", log10(-1))
+            check("NaN", "acos(2)", acos(2))
+            check("NaN", "asin(2)", asin(2))
+            check("NaN", "sinr(_INF)", sinr(_INF))
+            check("NaN", "cosr(_INF)", cosr(_INF))
+            check("NaN", "factorial(-1)", factorial(-1))
+            check("NaN", "\"nan\":toNumber()", "nan":toNumber())
+            check("NaN", "\"abc\":toNumber()", "abc":toNumber())
+            check("NaN", "_INF + _INF", _INF + _INF)
+            check("NaN", "1 ^ _INF", 1 ^ _INF)
+
+            Stage += 1
+            break
+        case 13,
+            # ---- 13) Subnormals
+            Log:pushString("=== Subnormals ===")
+
+            check("+subnormal", "repeated halving (stage 6)", MinSubnormal)
+            check("+subnormal", "Pow2MinNormal / 2", Pow2MinNormal / 2)
+            check("+subnormal", "Pow2MinNormal * Eps", Pow2MinNormal * Eps)
+            check("+subnormal", "Pow2MinNormal * 1.5 - Pow2MinNormal", Pow2MinNormal * 1.5 - Pow2MinNormal)
+            check("+subnormal", "1 / Pow2Emax", 1 / Pow2Emax)
+            check("+subnormal", "1 / MaxVal", 1 / MaxVal)
+            check("+subnormal", "2 ^ -1074", 2 ^ -1074)
+            check("+subnormal", "10 ^ -310", 10 ^ -310)
+            check("+subnormal", "1e-310", 1e-310)
+            check("+subnormal", "exp(-740)", exp(-740))
+            check("+subnormal", "\"4.9e-324\":toNumber()", "4.9e-324":toNumber())
+            check("-subnormal", "-Pow2MinNormal / 2", -Pow2MinNormal / 2)
+            check("-subnormal", "-MinSubnormal", -MinSubnormal)
+            check("+subnormal", "MinSubnormal / 2", MinSubnormal / 2)
+            check("+subnormal", "exp(-746)", exp(-746))
+            check("+subnormal", "Pow2MinNormal", Pow2MinNormal)
+
+            Stage += 1
+            break
+        case 14,
+            # ---- 14) Negative zero
+            Log:pushString("=== Negative zero ===")
+
+            check("-0", "-0", -0)
+            check("-0", "0 * -1", 0 * -1)
+            check("-0", "0 / -1", 0 / -1)
+            check("-0", "-1 / _INF", -1 / _INF)
+            check("-0", "-MinSubnormal / 2", -MinSubnormal / 2)
+            check("-0", "ceil(-0.5)", ceil(-0.5))
+            check("-0", "\"-0\":toNumber()", "-0":toNumber())
+            check("-0", "0 - 0", 0 - 0)
+            check("-0", "-0 + 0", -0 + 0)
+
+            Stage += 1
+            break
+        case 15,
+            if (EXTENDED == 1)
+            {
+                Log:pushString("=== Methods: " + Passed + " OK, " + Failed + " FAIL ===")
+            }
+            Log:pushString("=== E2 Number Introspection - COMPLETE ===")
 
             Stage += 1
             break
     }
 }
 
-# Keep ticking only while there is work left
-if (Stage > 0 && Stage < 11) { interval(500) }
+# Send queued lines in chunks. E2 silently drops prints sent too fast and
+# cuts long ones short, so wait for a free slot and stay under 900 characters
+if (Log:count() > 0 && playerCanPrint())
+{
+    Chunk = Log:shiftString()
+    while (Log:count() > 0 && Chunk:length() + Log[1, string]:length() < 900)
+    {
+        Chunk = Chunk + "\n" + Log:shiftString()
+    }
+    print(Chunk)
+}
+
+# Keep ticking only while there is work or output left
+if ((Stage > 0 && Stage < 16) || Log:count() > 0) { interval(500) }

@@ -56,7 +56,7 @@ My various Expression2 scripts.
 * **Brief**: Introspects the floating‑point number format used by Wiremod. Using stage-based programming, it computes machine epsilon and mantissa precision, finds the maximum exponent (infers exponent‑bit width), reports total bits/bytes, and derives the largest finite value plus the smallest normal and subnormal magnitudes—also driving those to the output wires. It then probes for special values by triggering overflow and sqrt(-1) to detect +/-Inf and NaN, and performs division‑by‑zero tests, printing a log of each stage before idling.
 * **Requires**: None
 * **Scope**: low-level, research.
-* **Status**: OK.
+* **Status**: OK (set `EXTENDED` constant to `1` for more detailed introspection)
 
 ##### [Physgun via Grabber](/Expression2/Physgun_via_Grabber.txt)
 * **Brief**: Allows the player to use Wiremod Grabber as a physgun, and unlike traditional physgun, allow the player to grab **other players' props and entities which were not frozen**. Uses a holographic laser to visualize the grab.
