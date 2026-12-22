@@ -80,9 +80,10 @@ if(first()){
     print("ALT: Toggle grabbing (tap)")
     print("Mouse look: Move object around spherical surface")
     print("R: Release object")
-    print("PHYSGUN: LMB/RMB = distance, SHIFT + LMB/RMB = rotate")
-    print("GRAVITY GUN / TOOL GUN (your props): W/S = distance")
-    print("GRAVITY GUN / TOOL GUN: SHIFT + A/D = rotate")
+    print("PHYSGUN / GRAVITY GUN / TOOL GUN:")
+    print("LMB = Increase distance")
+    print("RMB = Decrease distance")
+    print("SHIFT + LMB/RMB = Rotate")
     print("Other weapons temporarily pause manipulation.")
 
 }
@@ -238,8 +239,15 @@ if(Act & FT & !TE:isValid()){
 # -----------------------------------------------
 
 # Reevaluate permission every tick.
-# An unsupported weapon pauses manipulation but does not
-# destroy the existing grab session.
+#
+# Physgun:
+#   Always permitted.
+#
+# Gravity Gun / Tool Gun:
+#   Permitted only for entities owned by O.
+#
+# Other weapons:
+#   Pause manipulation without destroying the session.
 
 OwnTarget=0
 
@@ -403,66 +411,33 @@ if(Active){
             holoVisible(2,O,1)
 
             # -----------------------------------
-            # INPUT SELECTION
+            # INPUT
             # -----------------------------------
 
-            if(PG){
+            # All three supported weapons use
+            # exactly the same controls.
 
-                # Physgun: mouse controls.
-                W=O:keyAttack1()
-                S=O:keyAttack2()
+            W=O:keyAttack1()
+            S=O:keyAttack2()
+
+            # -----------------------------------
+            # DISTANCE / ROTATION
+            # -----------------------------------
+
+            if(Shift){
+
+                # Shift + LMB/RMB rotates the entity.
+                Aang+=ang(0,(W-S)*4,0)
 
             } else {
 
-                # Gravity Gun / Tool Gun:
-                # Avoid triggering their mouse actions.
-                W=O:keyForward()
-                S=O:keyBack()
+                # LMB/RMB adjusts spherical radius.
+                Dist=clamp(
+                    Dist+(W-S)*Speed,
+                    80,
+                    2000
+                )
             }
-
-			# -------------------------------------------
-			# DISTANCE / ROTATION
-			# -------------------------------------------
-
-			if(Shift){
-
-				if(PG){
-
-					# Physgun rotation.
-					Aang+=ang(0,(W-S)*4,0)
-
-				} else {
-
-					# Gravity Gun / Tool Gun rotation.
-					Aang+=ang(
-						0,
-						(O:keyRight()-O:keyLeft())*4,
-						0
-					)
-				}
-
-			} else {
-
-				if(PG){
-
-					# Mouse buttons: retain Physgun wheel sensitivity.
-					Dist=clamp(
-						Dist+(W-S)*Speed,
-						80,
-						2000
-					)
-
-				} else {
-
-					# W/S: constant movement speed, independent
-					# of server tick rate and physgun_wheelspeed.
-					Dist=clamp(
-						Dist+(W-S)*240*tickInterval(),
-						80,
-						2000
-					)
-				}
-			}
 
             # -----------------------------------
             # SPHERICAL POSITION
