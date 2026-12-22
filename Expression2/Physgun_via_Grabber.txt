@@ -420,39 +420,49 @@ if(Active){
                 S=O:keyBack()
             }
 
-            # -----------------------------------
-            # DISTANCE / ROTATION
-            # -----------------------------------
+			# -------------------------------------------
+			# DISTANCE / ROTATION
+			# -------------------------------------------
 
-            if(Shift){
+			if(Shift){
 
-                if(PG){
+				if(PG){
 
-                    # Physgun rotation.
-                    # Increased from 1.5 to 4 degrees per tick.
-                    Aang+=ang(0,(W-S)*4,0)
+					# Physgun rotation.
+					Aang+=ang(0,(W-S)*4,0)
 
-                } else {
+				} else {
 
-                    # Alternative weapon rotation.
-                    # A/D are used instead of mouse buttons.
-                    Aang+=ang(
-                        0,
-                        (O:keyRight()-O:keyLeft())*4,
-                        0
-                    )
-                }
+					# Gravity Gun / Tool Gun rotation.
+					Aang+=ang(
+						0,
+						(O:keyRight()-O:keyLeft())*4,
+						0
+					)
+				}
 
-            } else {
+			} else {
 
-                # Adjust spherical radius.
-                # Faster movement: Speed instead of Speed/6.
-                Dist=clamp(
-                    Dist+(W-S)*Speed,
-                    80,
-                    2000
-                )
-            }
+				if(PG){
+
+					# Mouse buttons: retain Physgun wheel sensitivity.
+					Dist=clamp(
+						Dist+(W-S)*Speed,
+						80,
+						2000
+					)
+
+				} else {
+
+					# W/S: constant movement speed, independent
+					# of server tick rate and physgun_wheelspeed.
+					Dist=clamp(
+						Dist+(W-S)*240*tickInterval(),
+						80,
+						2000
+					)
+				}
+			}
 
             # -----------------------------------
             # SPHERICAL POSITION
