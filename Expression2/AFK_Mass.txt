@@ -1,19 +1,14 @@
 @name AFK_Mass
-@persist MASS_MAX MASS_MUL
+@persist MASS_MAX MASS_MIN
 @persist Tick [E EC]:entity
-
-#UNUSED
-#@persist MASS_OTHER
 
 interval(1000)
 
 if(first())
 {
     Tick = 0
+    MASS_MIN = 2000
     MASS_MAX = 50000
-    MASS_MUL = 2000
-
-    # MASS_OTHER = MASS_MAX / MASS_MUL
 
     E = entity()
     EC = E:isConstrainedTo()
@@ -27,5 +22,5 @@ if(Tick)
 }
 else
 {
-    EC:setMass(MASS_MUL)
+    EC:setMass(MASS_MIN)
 }
