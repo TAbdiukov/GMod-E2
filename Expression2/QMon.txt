@@ -82,9 +82,8 @@ if(first())
     function vector entity:tpos(){
         if(This:massCenter()!=vec(0,0,0)){
             return This:massCenter()-vec(0,0,1)
-        } elseif(This:massCenter()==vec(0,0,0)) {
-            return This:pos()-vec(0,0,1)
         }
+        return This:pos()-vec(0,0,1)
     }
 
     function number entity:isUser()
