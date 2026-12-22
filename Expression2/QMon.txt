@@ -81,9 +81,9 @@ if(first())
 
     function vector entity:tpos(){
         if(This:massCenter()!=vec(0,0,0)){
-            return This:massCenter()-vec(0,0,1)
+            return This:massCenter()+vec(0,0,8)
         }
-        return This:pos()-vec(0,0,1)
+        return This:pos()+vec(0,0,8)
     }
 
     function number entity:isUser()
@@ -296,7 +296,7 @@ if(A){
     if(K<=Elements:count()&I>=2){
         #print("Goto ["+Elements_target:id()+"]"+Elements_target:type()+"]")
         Elements_target=Elements[K,entity]
-        UE:setAng(ang(360,0,0))
+        UE:setAng(ang(0,0,180))
         UE:setPos(Elements_target:tpos())
         K++
         I=0
