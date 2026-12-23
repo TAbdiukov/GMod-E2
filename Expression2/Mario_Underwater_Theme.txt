@@ -12,7 +12,7 @@ if(first())
     E=entity()
 
     NEWLINE = toChar(10)
-    Name = "Mario Underwater Theme"+NEWLINE+"Author: Jasongamer"+NEWLINE+"Modifed & converted to E2 by TAbdiukov"+NEWLINE
+    Name = "Mario Underwater Theme"+NEWLINE+"Author: Jasongamer"+NEWLINE+"Modifed & converted to E2 by Tim Abdiukov"+NEWLINE
     Mode = "No Mode"
     Tempo = 1
 
