@@ -293,7 +293,7 @@ if(A){
         ThrottleTick=0
     }
 
-    if(K<=Elements:count()&I>=2){
+    if(K<=Elements:count()&I>=3){
         #print("Goto ["+Elements_target:id()+"]"+Elements_target:type()+"]")
         Elements_target=Elements[K,entity]
         UE:setAng(ang(0,0,180))
