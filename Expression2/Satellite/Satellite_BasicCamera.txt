@@ -1,0 +1,68 @@
+@name Satellite BasicCamera
+@persist Active Both Speed
+@persist [E O Base]:entity BaseClass:string
+@persist Vec:vector Eye:angle
+ 
+# Duped: constraints may not exist yet, so wait for the paste to finish
+if(dupefinished()) {reset()}
+if(duped()) {exit()}
+ 
+if(first())
+{
+    E=entity()
+    Base=E:isConstrainedTo()
+ 
+    if(Base)
+    {
+        Base:propFreeze(1)
+        BaseClass = Base:type()
+        print(BaseClass+" detected.")
+        if(!BaseClass:lower():find("cam"))
+        {
+            print("Satellite: chip must be constrained to a camera. Self-destructing.")
+            selfDestruct()
+            exit()
+        }
+    }
+
+    O=owner()
+    E:propFreeze(1)
+    runOnTick(1)
+ 
+    print("Ready: Press LMK and RMK together to toggle.")
+}
+ 
+# Rising edge of "both held", so either button can go down first
+Both=O:keyAttack1() & O:keyAttack2()
+ 
+if(Both & $Both)
+{
+    Active=!Active
+    if(Active) {Vec=E:pos()}
+ 
+    print("Satellite mode: " + (Active ? "ON" : "OFF"))
+}
+ 
+if(Active)
+{
+    PrevEye=Eye
+    Eye=O:eyeAngles()
+    Speed=10 + O:keySprint()*30 - O:keyWalk()*5
+ 
+    PrevVec=Vec
+    Vec+=vec(O:keyForward() - O:keyBack(), O:keyLeft() - O:keyRight(), 0):rotate(Eye)*Speed
+    Vec+=vec(0,0,O:keyJump())*Speed/2
+ 
+    if(O:keyReload()) {Vec=O:toWorld(vec(0,0,100))}
+ 
+    # Also fires when only looking around
+    if(Vec != PrevVec | Eye != PrevEye)
+    {
+        # Same freeze toggle as Satellite Seat NoClip
+        Base:propFreeze(0)
+        E:setPos(Vec)
+        Base:setAng(Eye)
+        Base:propFreeze(1)
+    }
+}
+ 
