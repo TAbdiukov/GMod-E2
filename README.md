@@ -116,13 +116,26 @@ My various Expression2 scripts.
 * **Scope**: Exploration
 * **Status**: OK
 
+##### [Satellite BasicCamera](/Expression2/Satellite/Satellite_BasicCamera.txt)
+* **Brief**: Lets a user (most likely the owner) traverse the map using a basic camera outside the E2 control.
+* **Requires**: GMod Camera/RT Camera
+* **Usage**:
+	1. Place basic camera (Static Camera OFF, Toggle ON)
+	2. Place E2 on the back of the camera
+	3. (Strongly Recommended) If available, apply "NoCollide All" or "NoCollide World" on both E2 and the basic camera 
+	4. Toggle camera
+	5. Press LMK and RMK at the same time
+* **Scope**: Exploration
+* **Status**: OK. Experience may be worse than with Satellite CAM/Satellite EXT due to the physical nature of basic camera.
+
+
 ##### [Satellite Seat NoClip](/Expression2/Satellite/Satellite_Seat_NoClip.txt)
 * **Brief**: Lets a seat (chair or vehicle) driver traverse the map.
 * **Requires**: Default Wiremod permissions.
 * **Usage**:
 	1. Place any chair or vehicle.
 	2. Place E2 right on it, so E2 is constrained to a seat.
-	3. (Recommended) If available, use "NoCollide All" or "NoCollide World" tool on both E2 and seat.
+	3. (Recommended) If available, apply "NoCollide All" or "NoCollide World" tool on both E2 and seat.
 	4. Use the seat.
 * **Scope**: Exploration
 * **Status**: OK
