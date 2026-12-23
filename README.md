@@ -124,7 +124,8 @@ My various Expression2 scripts.
 	2. Place E2 on the back of the camera
 	3. (Strongly Recommended) If available, apply "NoCollide All" or "NoCollide World" on both E2 and the basic camera 
 	4. Toggle camera
-	5. Press LMK and RMK at the same time
+	5. Press LMK and RMK at the same time.
+	6. Once satisfied with your exploration, again press LMK and RMK at the same time to pause the satellite engine.
 * **Scope**: Exploration
 * **Status**: OK. Experience may be worse than with Satellite CAM/Satellite EXT due to the physical nature of basic camera.
 
