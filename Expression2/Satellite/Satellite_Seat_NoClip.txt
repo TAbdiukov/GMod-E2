@@ -1,5 +1,5 @@
 @name Satellite Seat NoClip
-@persist Active Vec:vector [E Seat Dvr]:entity
+@persist Active [PrevVec Vec]:vector [E Seat Dvr]:entity
 @persist Speed W S Eye:angle
 # Unused
 #@persist [M1 M2]
@@ -29,9 +29,14 @@ if (Active) {
 
     Speed=(10 + Shift*30 - Alt*5)*1.5
 
+    PrevVec = Vec
     Vec+=vec(W - S,A - D,0):rotate(Eye)*Speed
     Vec+=vec(0,0,Space)*Speed/2
-    E:setPos(Vec)
+    if(Vec != PrevVec) {
+        Seat:propFreeze(0)
+        E:setPos(Vec)
+        Seat:propFreeze(1)
+    }
 }
 
 if(duped()) {reset()}
