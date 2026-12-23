@@ -122,7 +122,7 @@ My various Expression2 scripts.
 * **Usage**:
 	1. Place basic camera (Static Camera OFF, Toggle ON)
 	2. Place E2 on the back of the camera
-	3. (Strongly Recommended) If available, apply "NoCollide All" or "NoCollide World" on both E2 and the basic camera 
+	3. (Strongly recommended) If available, apply "NoCollide All" or "NoCollide World" on both E2 and the basic camera 
 	4. Toggle camera
 	5. Press LMK and RMK at the same time.
 	6. Once satisfied with your exploration, again press LMK and RMK at the same time to pause the satellite engine.
