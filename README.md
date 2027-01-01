@@ -41,8 +41,8 @@ My various Expression2 scripts.
 * **Scope**: IRL, sound, player
 * **Status**: OK (try different switches for different songs, notably `SmoothSound`)
 
-##### [Image Writer](/Expression2/Image_Writer.txt)
-* **Brief**: Prints a real-world online image on a Wiremod Digital Screen.
+##### [Image Writer v3](/Expression2/Image_Writer_v3.txt)
+* **Brief**: Prints a real-world online image on a Wiremod Digital Screen optimally
 * **Requires**: hosted, used by a PHP engine [PHP script](/PHP_scripts) of `image.php`
 * **Scope**: IRL, image-processing, player.
 * **Status**: OK
@@ -169,6 +169,13 @@ Miscellaneous RP-related code.
 * **Brief**: Plays online MIDI music on the server. The original version has some problems.
 * **Scope**: IRL, player.
 * **Status**: **Superseded (old version)**
+
+##### [Image Writer v2](/Expression2/.old/Image_Writer_v2.txt)
+* **Brief**: Prints a real-world online image on a Wiremod Digital Screen from top to bottom
+* **Requires**: hosted, used by a PHP engine [PHP script](/PHP_scripts) of `image.php`
+* **Scope**: IRL, image-processing, player.
+* **Status**: OK (slow)
+
 
 ##### [Satellite Original](/Expression2/.old/Satellite_Original.txt)
 * **Brief**: Original satellite-engine code.

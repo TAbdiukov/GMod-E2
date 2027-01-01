@@ -1,0 +1,178 @@
+@name Image Writer v3
+@inputs DS:wirelink
+@outputs Percent State:string
+@persist [E O]:entity
+@persist [S URL_PHP NAME]:string
+@persist [W H Base Row X Stride Gap Done Busy Mask]
+#@model models/hunter/blocks/cube05x05x05.mdl
+
+#Revision 3
+# CHANGES
+# Progressive drawing: every 16th line first, then the gaps get halved
+# One HTTP request per image, handled when it arrives (no cooldown waits)
+# Faster pixel loop
+# "img <url> fast" = slightly fewer colours, sends to the screen quicker
+# Error states no longer leave the chip stuck on "not ready"
+
+if(first())
+{
+    runOnHTTP(1)
+    runOnChat(1)
+
+    E = entity()
+    O = owner()
+
+    URL_PHP = "https://.../image.php"
+    NAME = "Imgw"
+
+    Busy = 0
+
+    function printStd(Prefix:string, Msg:string)
+    {
+        print("[" + NAME + ":" + Prefix + "] " + Msg)
+    }
+
+    function printErr(Msg:string) { printStd("Err", Msg) }
+
+    function setState(Msg:string)
+    {
+        State = Msg
+        printStd("State", Msg)
+    }
+
+    if(DS)
+    {
+        E:deleteWire("DS")
+        printStd("Info", "DS WL was removed for safety reasons")
+    }
+}
+
+if(chatClk(O))
+{
+    Exp = O:lastSaid():explode(" ")
+    Cmd = Exp[1, string]
+    Arg = Exp[2, string]
+
+    if(Cmd == "img")
+    {
+        hideChat(1)
+        if(DS)
+        {
+            if(Busy) { printErr("E2 not ready") }
+            elseif(Arg:sub(1, 4) != "http") { printErr("Invalid URL!") }
+            elseif(!httpCanRequest()) { printErr("HTTP cooldown, try again in a few seconds") }
+            else
+            {
+                # fast: keep the top 4 bits of each colour channel
+                Mask = Exp[3, string] == "fast" ? 15790320 : 16777215
+                Busy = 1
+                Percent = 0
+                setState("Loading")
+                httpRequest(URL_PHP + "?image=" + httpUrlEncode(Arg))
+            }
+        }
+        else { printErr("No DS detected") }
+    }
+    elseif(Cmd == "ready")
+    {
+        hideChat(1)
+        printStd("Info", "httpCanRequest: " + httpCanRequest())
+    }
+    elseif(Cmd == "state")
+    {
+        hideChat(1)
+        printStd("Info", State + " " + Percent + "%")
+    }
+}
+
+if(httpClk())
+{
+    S = httpData()
+    W = 0
+    H = 0
+
+    # Response format: WxH:<3 bytes per pixel, each offset by 16>
+    Sep = S:find(":")
+    if(Sep > 1)
+    {
+        Dim = S:sub(1, Sep - 1):explode("x")
+        W = Dim[1, string]:toNumber()
+        H = Dim[2, string]:toNumber()
+    }
+    Base = Sep + 1
+
+    if(!httpSuccess() | W < 1 | H < 1 | W > 512 | H > 512 | S:length() - Sep < W * H * 3)
+    {
+        S = ""
+        Busy = 0
+        setState("Failed")
+        printErr("Bad response (dead link, or image over 512px?)")
+    }
+    else
+    {
+        DS[1048575] = 1     # screen clock on
+        DS[1048569] = 2     # 24-bit colour mode
+        DS[1048572] = H
+        DS[1048573] = W
+        DS[1048574] = 1     # clear screen
+
+        X = 0
+        Row = 0
+        Done = 0
+        Stride = 16         # spacing of the first lines (power of 2)
+        Gap = 16
+
+        setState("Writing " + W + "x" + H)
+        timer("write", 1)
+    }
+}
+
+if(clk("write"))
+{
+    while(perf() & Row < H)
+    {
+        # one segment of up to 64 pixels of the current row
+        Addr = Row * W + X
+        P = Base + Addr * 3
+        Ar = array()
+        for(I = 1, min(64, W - X))
+        {
+            # 1052688 = 16*65536 + 16*256 + 16 (removes the offset)
+            Ar[I, number] = bAnd(toByte(S, P) * 65536 + toByte(S, P + 1) * 256 + toByte(S, P + 2) - 1052688, Mask)
+            P += 3
+        }
+        # must be writeArraySimple: writeArray also writes a 0 after the data,
+        # which would blank pixels of rows that are already drawn
+        DS:writeArraySimple(Addr, Ar)
+
+        X += 64
+        if(X >= W)
+        {
+            X = 0
+            Done += 1
+            Row += Stride
+            # pass finished: start halfway between the existing lines
+            while(Row >= H & Gap > 1)
+            {
+                Row = Gap / 2
+                Stride = Gap
+                Gap /= 2
+            }
+        }
+    }
+
+    Percent = int(Done * 100 / H)
+
+    if(Row < H)
+    {
+        timer("write", 1)
+    }
+    else
+    {
+        stoptimer("write")
+        S = ""
+        Busy = 0
+        E:deleteWire("DS")
+        setState("Finished!")
+    }
+}
