@@ -14,7 +14,7 @@
 #
 # Original player by: hoyo
 # Bits of code by: Hyper Thereading,
-# Rewrite by: TAbdiukov
+# Rewrite by: Tim Abdiukov
 # keySig = from Hyper Thereading
 #
 #MOD CHANGES:
