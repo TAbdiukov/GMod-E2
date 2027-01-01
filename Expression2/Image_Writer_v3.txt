@@ -56,7 +56,7 @@ if(first())
         Screen = constrainedScreen()
         if(Screen)
         {
-            # Screen:createWirelink()
+            Screen:createWirelink()
             # returns 0 if already wired to it, so the message prints once
             if(E:createWire(Screen, "DS", "wirelink"))
             {
