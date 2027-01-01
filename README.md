@@ -127,7 +127,7 @@ My various Expression2 scripts.
 	5. Press LMK and RMK at the same time.
 	6. Once satisfied with your exploration, again press LMK and RMK at the same time to pause the satellite engine.
 * **Scope**: Exploration
-* **Status**: OK. Experience may be worse than with Satellite CAM/Satellite EXT due to the physical nature of basic camera.
+* **Status**: OK. Experience may be worse than with Satellite CAM/Satellite EXT due to the physical nature of basic camera, so use as a last resort. 
 
 
 ##### [Satellite Seat NoClip](/Expression2/Satellite/Satellite_Seat_NoClip.txt)

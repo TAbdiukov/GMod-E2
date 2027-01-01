@@ -21,7 +21,7 @@ if(first())
     K = 4
     E = entity()
     C = E:isConstrainedTo()
-    #WL = C:wirelink()
+    WL = C:wirelink()
 
     function number getVal()
     {
