@@ -13,6 +13,7 @@
 # Faster pixel loop
 # "img <url> fast" = slightly fewer colours, sends to the screen quicker
 # Error states no longer leave the chip stuck on "not ready"
+# Wires itself to a digital screen it is constrained to (weld etc.)
 
 if(first())
 {
@@ -22,9 +23,8 @@ if(first())
     E = entity()
     O = owner()
 
-    URL_PHP = "https://.../image.php"
+    URL_PHP = "https://php.open.id.au/e2/image.php"
     NAME = "Imgw"
-
     Busy = 0
 
     function printStd(Prefix:string, Msg:string)
@@ -40,11 +40,46 @@ if(first())
         printStd("State", Msg)
     }
 
+    # first digital screen directly constrained to this chip, if any
+    function entity constrainedScreen()
+    {
+        for(N = 1, E:hasConstraints())
+        {
+            Other = E:isConstrainedTo(N)
+            if(Other:type() == "gmod_wire_digitalscreen") { return Other }
+        }
+        return noentity()
+    }
+
+    function linkScreen()
+    {
+        Screen = constrainedScreen()
+        if(Screen)
+        {
+            # Screen:createWirelink()
+            # returns 0 if already wired to it, so the message prints once
+            if(E:createWire(Screen, "DS", "wirelink"))
+            {
+                printStd("Info", "Wired to constrained screen")
+            }
+        }
+    }
+
     if(DS)
     {
         E:deleteWire("DS")
-        printStd("Info", "DS WL was removed for safety reasons")
+        printStd("Info", "DS WL was reset")
     }
+
+    linkScreen()
+    timer("link", 250)
+}
+
+# catches screens welded after the chip started
+if(clk("link"))
+{
+    if(!Busy) { linkScreen() }  # never switch screens mid-image
+    timer("link", 250)
 }
 
 if(chatClk(O))
@@ -172,7 +207,8 @@ if(clk("write"))
         stoptimer("write")
         S = ""
         Busy = 0
-        E:deleteWire("DS")
+        # keep the wire to a constrained screen, drop manual wires as before
+        if(!constrainedScreen()) { E:deleteWire("DS") }
         setState("Finished!")
     }
 }
