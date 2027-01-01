@@ -68,7 +68,7 @@ if(first())
     if(DS)
     {
         E:deleteWire("DS")
-        printStd("Info", "DS WL was reset")
+        printStd("Info", "DS WL was removed for safety reasons")
     }
 
     linkScreen()
@@ -136,12 +136,24 @@ if(httpClk())
     }
     Base = Sep + 1
 
-    if(!httpSuccess() | W < 1 | H < 1 | W > 512 | H > 512 | S:length() - Sep < W * H * 3)
+    # name the first thing wrong with the reply
+    Err = ""
+    if(!httpSuccess()) { Err = "Request failed: server unreachable or timed out" }
+    elseif(S == "") { Err = "Server sent an empty reply" }
+    elseif(W < 1 | H < 1) { Err = "No WxH: header. Reply starts: " + S:sub(1, 100):replace("\n", " ") }
+    elseif(W > 512 | H > 512) { Err = "Image is " + W + "x" + H + ", screen max is 512x512" }
+    elseif(S:length() - Sep < W * H * 3)
+    {
+        Err = "Data cut short: got " + (S:length() - Sep) + " of " + (W * H * 3) + " bytes for " + W + "x" + H
+    }
+
+    if(Err != "")
     {
         S = ""
         Busy = 0
         setState("Failed")
-        printErr("Bad response (dead link, or image over 512px?)")
+        printErr(Err)
+        printErr("URL: " + httpRequestUrl())
     }
     else
     {
