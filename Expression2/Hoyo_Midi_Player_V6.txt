@@ -99,6 +99,11 @@ if(first() | duped() | dupefinished())
         printStd("State", S)
     }
 
+    function number isMidiName(S:string)
+    {
+        return S:right(4) == ".mid" | S:right(5) == ".midi"
+    }
+
     function setPlay(Value)
     {
         if(Value && !ClkPlay)
@@ -195,7 +200,12 @@ if(chatClk(O))
         case "play",
             hideChat(1)
 
-            if(LS:find("http") & !LS:lower():explode(".mid"):string(2))
+            Link = LS:sub(6,LS:length()):trim()
+            LinkLow = Link:lower()
+
+            # Must be a web link ending in .mid or .midi, either as a whole
+            # (get.php?file=song.mid) or before the query (song.mid?dl=1)
+            if(LinkLow:find("http") == 1 & (isMidiName(LinkLow) | isMidiName(LinkLow:explode("?"):string(1))))
             {
                 if(httpCanRequest())
                 {
@@ -203,7 +213,7 @@ if(chatClk(O))
                     runOnHTTP(1)
                     LChR = array()
                     holoDeleteAll()
-                    httpRequest(URL+"?fn="+httpUrlEncode(LS:sub(6,LS:length())))
+                    httpRequest(URL+"?fn="+httpUrlEncode(Link))
                 }
                 else
                 {
