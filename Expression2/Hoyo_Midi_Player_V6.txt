@@ -64,7 +64,7 @@ if(first() | duped() | dupefinished())
     SmoothSound = 1
     Replay = 0 # Replay after finishing on/off
 
-    URL = "https://.../midi.php"
+    URL = "https://php.open.id.au/midi.php"
     BasicInstrument = "/synth/25_pwm_440.wav"
 
     #PROGRAM_NAME = "hoyo Midi Player"
